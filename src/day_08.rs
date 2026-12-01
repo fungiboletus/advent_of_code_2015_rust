@@ -11,18 +11,18 @@ use nom::{
         streaming::satisfy,
     },
     combinator::value,
-    multi::{many0_count, separated_list1},
+    multi::{many0, separated_list1},
     sequence::{delimited, preceded},
 };
 
-fn parse_escaped_character(data: &str) -> IResult<&str, ()> {
+fn parse_escaped_character(data: &str) -> IResult<&str, (usize, usize)> {
     preceded(
         char('\\'),
         alt((
-            value((), char('\\')),
-            value((), char('"')),
+            value((2, 1), char('\\')),
+            value((2, 1), char('"')),
             value(
-                (),
+                (4, 1),
                 (
                     char('x'),
                     take_while_m_n(2, 2, |c: char| c.is_ascii_hexdigit()),
@@ -33,18 +33,26 @@ fn parse_escaped_character(data: &str) -> IResult<&str, ()> {
     .parse(data)
 }
 
-fn parse_character(data: &str) -> IResult<&str, ()> {
+fn parse_character(data: &str) -> IResult<&str, (usize, usize)> {
     alt((
         parse_escaped_character,
-        value((), satisfy(|c| c.is_alphanumeric())),
+        value((1, 1), satisfy(|c| c.is_alphanumeric())),
     ))
     .parse(data)
 }
 
 fn parse_string(data: &str) -> IResult<&str, (usize, usize)> {
-    let (rest, escaped_length) = many0_count(parse_character).parse(data)?;
-    let raw_length = data.len() - rest.len();
-    Ok((rest, (raw_length, escaped_length)))
+    let (rest, lengths) = many0(parse_character).parse(data)?;
+    let fold = lengths.iter().fold(
+        (0_usize, 0_usize),
+        |(acc_raw_length, acc_escaped_length), (raw_length, escaped_length)| {
+            (
+                acc_raw_length + raw_length,
+                acc_escaped_length + escaped_length,
+            )
+        },
+    );
+    Ok((rest, fold))
 }
 
 fn parse_line(data: &str) -> IResult<&str, (usize, usize)> {
