@@ -1,0 +1,12 @@
+[package]
+name = "advent_of_code_2015_rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+nom = "8.0"
+paste = "1.0"
+rayon = "1.12"
+ndarray = { version = "0.17", features = ["rayon"] }
+md-5 = "0.11"
+petgraph = "0.8"
